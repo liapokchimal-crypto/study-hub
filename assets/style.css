@@ -223,3 +223,12 @@ footer { color: var(--muted); font-size: 14px; text-align: center; padding: 24px
 .account-manage { margin: 4px 0 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; }
 .account-manage .meta { font-size: 14px; color: var(--muted); }
 .account-danger { color: var(--bad); border-color: var(--bad); }
+
+/* Daily practice (daily.html, assets/daily.js) */
+.daily-course { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); }
+.daily-course select { font: inherit; max-width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.daily-date { color: var(--muted); font-size: 15px; }
+.daily-set > .meta { font-size: 14px; color: var(--muted); }
+.daily-review { display: inline-block; font-size: 13px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--text); }
+.daily-done { font-weight: 600; color: var(--good, inherit); }
+.card.daily { display: block; margin: 0 0 20px; }

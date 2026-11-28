@@ -74,8 +74,17 @@ onAuthStateChanged(auth, async (u) => {
   }
   link.textContent = u ? `👤 ${member?.name || "Môj účet"}` : "👤 Prihlásiť sa";
   if (member) { pending.forEach(save); pending.clear(); }
+  if (document.getElementById("daily") && !window.studyHistory) shareHistory();
   if (page) renderPage();
 });
+
+// For daily.html (assets/daily.js): the member's saved attempts, so wrongly answered questions can come back.
+// Resolves to null when nobody is signed in or the account is not a member.
+function shareHistory() {
+  window.studyHistory = !user || !member ? Promise.resolve(null)
+    : getDocs(collection(db, "members", user.uid, "attempts")).then((s) => s.docs.map((d) => d.data())).catch(() => null);
+  document.dispatchEvent(new CustomEvent("study:history"));
+}
 
 // ---------- account.html ----------
 

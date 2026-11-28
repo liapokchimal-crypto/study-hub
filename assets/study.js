@@ -39,6 +39,10 @@ const UI_TEXT = {
 };
 const T = UI_TEXT[document.documentElement.lang] || UI_TEXT.en;
 
+// For quizzes built later by another script (assets/daily.js). A .quiz may set data-quiz-id and data-title for saving,
+// and a .quiz-q data-id, which is saved with its answer.
+window.studyHub = { setupQuiz: (quiz) => setupQuiz(quiz), setupSay: (el) => setupSay(el) };
+
 document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".quiz").forEach(setupQuiz);
 
@@ -96,10 +100,13 @@ function setupQuiz(quiz) {
     if (right) correct++;
     update();
     const text = (q.querySelector("p") || q).textContent.trim().replace(/\s+/g, " ");
-    attempt.answers.push({ q: questions.indexOf(q) + 1, text: text.slice(0, 200), given: String(given).trim().slice(0, 100), right });
+    attempt.answers.push({ q: questions.indexOf(q) + 1, text: text.slice(0, 200), given: String(given).trim().slice(0, 100), right,
+      ...(q.dataset.id ? { id: q.dataset.id } : {}) });
     document.dispatchEvent(new CustomEvent("study:answer", { detail: {
-      quiz: location.pathname.replace(/^.*?\/study-hub\//, "/").replace(/\/index\.html$/, "/") + (quizNo > 1 ? "#" + quizNo : ""),
-      title: (document.querySelector("h1") || document).textContent.trim().replace(/\s+/g, " ") + (quizNo > 1 ? " (" + quizNo + ")" : ""),
+      quiz: quiz.dataset.quizId ||
+        location.pathname.replace(/^.*?\/study-hub\//, "/").replace(/\/index\.html$/, "/") + (quizNo > 1 ? "#" + quizNo : ""),
+      title: quiz.dataset.title ||
+        (document.querySelector("h1") || document).textContent.trim().replace(/\s+/g, " ") + (quizNo > 1 ? " (" + quizNo + ")" : ""),
       attempt: attempt.id, started: attempt.started, answers: attempt.answers.slice(),
       correct, answered, total: questions.length, finished: answered === questions.length,
     } }));

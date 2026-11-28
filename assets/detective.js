@@ -12,7 +12,6 @@
   "use strict";
 
   const root = document.getElementById("detective");
-  if (!root) return;
 
   const LINEUP_SECONDS = 40;
 
@@ -258,6 +257,10 @@
       ],
     },
   ];
+
+  // The questions are also used by the daily practice page (assets/daily.js), which loads this file without a game.
+  window.STUDY_DETECTIVE = { "leccion-3": PERSON_CASES, "leccion-4": SCHOOL_CASES, "leccion-5": HOME_CASES };
+  if (!root) return;
 
   // ---------- helpers ----------
 
