@@ -124,3 +124,12 @@ write options that depend on their order ("both of the above").
 The owner drops photos of textbook pages and school handouts into `_StudySources/<Subject>/<Lesson or topic>/`. The folder is in
 `.gitignore` and must never be published. Handouts can carry a handwritten name and marks: never repeat them. Write all questions and
 example sentences yourself; do not reuse the source dialogues, texts, poems or song lyrics.
+
+## Accounts and saved results
+
+`assets/account.js?v=1` (a module linked from every page except `viaje-preguntas.html`) uses Firebase project `study-hub-70ec9`:
+Email/password sign-in and Firestore. It adds a 👤 link to the header and saves each quiz attempt of a signed-in member from the
+`study:answer` events in `assets/study.js` to `members/{uid}/attempts/{id}`. `account.html` shows the sign-in form, own results,
+and for the parent everyone's results and a form to add a member. Access is enforced by `firestore.rules`, pasted by the owner in
+the Firebase console with their UID; the repo copy keeps the placeholder. Games keep stars in `localStorage` only and save nothing.
+Never ask for or handle passwords.

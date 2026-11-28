@@ -1,0 +1,22 @@
+rules_version = '2';
+// Paste into Firebase console → Firestore → Rules, with the parent's User UID in place of PASTE_YOUR_UID_HERE.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isParent() {
+      return request.auth != null && request.auth.uid == 'PASTE_YOUR_UID_HERE';
+    }
+    function isMember(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/members/$(uid));
+    }
+    match /members/{uid} {
+      allow read: if isParent() || isMember(uid);
+      allow write: if isParent();
+      match /attempts/{attemptId} {
+        allow read: if isParent() || isMember(uid);
+        allow create, update: if isMember(uid);
+        allow delete: if isParent();
+      }
+    }
+  }
+}

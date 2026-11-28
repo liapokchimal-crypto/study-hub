@@ -80,6 +80,10 @@ function setupQuiz(quiz) {
 
   let answered = 0;
   let correct = 0;
+  // Every finished question is announced as a "study:answer" event, which assets/account.js saves for signed-in members.
+  const quizNo = [...document.querySelectorAll(".quiz")].indexOf(quiz) + 1;
+  const newAttempt = () => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), started: Date.now(), answers: [] });
+  let attempt = newAttempt();
 
   const update = () => {
     score.textContent = `${T.score}: ${correct} / ${questions.length}` +
@@ -87,10 +91,18 @@ function setupQuiz(quiz) {
     reset.hidden = answered < questions.length;
   };
 
-  const record = (right) => {
+  const record = (q, right, given) => {
     answered++;
     if (right) correct++;
     update();
+    const text = (q.querySelector("p") || q).textContent.trim().replace(/\s+/g, " ");
+    attempt.answers.push({ q: questions.indexOf(q) + 1, text: text.slice(0, 200), given: String(given).trim().slice(0, 100), right });
+    document.dispatchEvent(new CustomEvent("study:answer", { detail: {
+      quiz: location.pathname.replace(/^.*?\/study-hub\//, "/").replace(/\/index\.html$/, "/") + (quizNo > 1 ? "#" + quizNo : ""),
+      title: (document.querySelector("h1") || document).textContent.trim().replace(/\s+/g, " ") + (quizNo > 1 ? " (" + quizNo + ")" : ""),
+      attempt: attempt.id, started: attempt.started, answers: attempt.answers.slice(),
+      correct, answered, total: questions.length, finished: answered === questions.length,
+    } }));
   };
 
   questions.forEach((q) => {
@@ -123,7 +135,7 @@ function setupQuiz(quiz) {
         if (!right) btn.classList.add("wrong");
         feedback.className = "feedback " + (right ? "good" : "bad");
         feedback.textContent = (right ? T.correct : T.wrong) + (q.dataset.explain || "");
-        record(right);
+        record(q, right, btn.textContent);
       });
     });
   });
@@ -145,6 +157,7 @@ function setupQuiz(quiz) {
     });
     answered = 0;
     correct = 0;
+    attempt = newAttempt();
     update();
   });
 
@@ -185,6 +198,6 @@ function setupTyped(q, feedback, record) {
     input.classList.add(right ? "correct" : "wrong");
     feedback.className = "feedback " + (right ? "good" : "bad");
     feedback.textContent = (right ? T.correct : T.wrong) + note + (q.dataset.explain || "");
-    record(right);
+    record(q, right, input.value);
   });
 }
