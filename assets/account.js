@@ -8,10 +8,10 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import {
-  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword,
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, sendPasswordResetEmail,
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import {
-  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocs, setDoc, collection,
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection,
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 // Public by design: these values only identify the project. Access is controlled by the Firestore rules.
@@ -126,7 +126,7 @@ async function renderPage() {
       members.push({ uid: user.uid, ...member });
       link.textContent = `👤 ${member.name}`;
     }
-    body.innerHTML = `<h2>Výsledky všetkých</h2><div class="account-members"></div>
+    body.innerHTML = `<h2>Členovia a ich výsledky</h2><div class="account-members"></div>
       <h2>Pridať člena</h2>
       <form class="account-form" id="add">
         <label>Meno <input name="name" required maxlength="40"></label>
@@ -138,7 +138,9 @@ async function renderPage() {
     const list = body.querySelector(".account-members");
     for (const m of members.filter((x) => !x.parent).concat(members.filter((x) => x.parent))) {
       const box = document.createElement("details");
-      box.innerHTML = `<summary>${esc(m.name)} <span class="meta">${esc(m.email)}</span></summary><div>Načítavam…</div>`;
+      box.innerHTML = `<summary>${esc(m.name)} <span class="meta">${esc(m.email)}</span></summary>
+        <details class="account-manage"><summary>⚙️ Upraviť člena</summary></details><div>Načítavam…</div>`;
+      manageMember(m, box.querySelector(".account-manage"));
       box.addEventListener("toggle", () => { if (box.open) showResults(m.uid, box.lastElementChild); }, { once: true });
       list.append(box);
     }
@@ -184,6 +186,54 @@ async function showResults(uid, box) {
           ${wrong.length ? `<ul class="account-wrong">${wrong.map((x) => `<li>${esc(x.text)} → <span class="bad">${esc(x.given)}</span></li>`).join("")}</ul>` : ""}</li>`;
       }).join("")}</ul></details>`;
   }).join("");
+}
+
+// Parent tools for one member: rename, send a password-reset e-mail, remove. The login e-mail itself can only be
+// changed by the member (or in the Firebase console), because the website has no admin rights over other accounts.
+function manageMember(m, box) {
+  const self = m.uid === user.uid;
+  box.insertAdjacentHTML("beforeend", `
+    <form class="account-form">
+      <label>Meno <input name="name" required maxlength="40" value="${esc(m.name)}"></label>
+      <button type="submit">Uložiť meno</button>
+    </form>
+    <p><button type="button" class="account-out" data-act="reset">Poslať e-mail na zmenu hesla</button></p>
+    ${self ? "" : `<p><button type="button" class="account-out account-danger" data-act="remove">Odstrániť člena a jeho výsledky</button></p>`}
+    <p class="account-msg" aria-live="polite"></p>
+    <p class="meta">Prihlasovací e-mail (${esc(m.email)}) sa tu meniť nedá. Ak treba iný, odstráň člena a pridaj ho znova s novým e-mailom.</p>`);
+  const msg = box.querySelector(".account-msg");
+  const form = box.querySelector("form");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = form.name.value.trim();
+    if (!name) return;
+    msg.textContent = "Ukladám…";
+    try {
+      await updateDoc(doc(db, "members", m.uid), { name });
+      m.name = name;
+      box.parentElement.querySelector(":scope > summary").firstChild.textContent = name + " ";
+      if (self) { member.name = name; link.textContent = "👤 " + name; }
+      msg.textContent = "Meno je uložené.";
+    } catch (err) { msg.textContent = "Uloženie sa nepodarilo: " + (err.code || err.message); }
+  });
+  box.querySelector("[data-act=reset]").addEventListener("click", async () => {
+    if (!confirm(`Poslať na ${m.email} e-mail s odkazom na nastavenie nového hesla?`)) return;
+    msg.textContent = "Posielam…";
+    try {
+      await sendPasswordResetEmail(auth, m.email);
+      msg.textContent = `E-mail je odoslaný na ${m.email}. Ak nepríde, nech pozrie aj priečinok so spamom.`;
+    } catch (err) { msg.textContent = "Odoslanie sa nepodarilo: " + (err.code || err.message); }
+  });
+  box.querySelector("[data-act=remove]")?.addEventListener("click", async () => {
+    if (!confirm(`Naozaj odstrániť člena ${m.name}? Jeho uložené výsledky sa natrvalo vymažú a jeho nové výsledky sa už nebudú ukladať. Vrátiť sa to nedá.`)) return;
+    msg.textContent = "Odstraňujem…";
+    try {
+      const attempts = await getDocs(collection(db, "members", m.uid, "attempts"));
+      await Promise.all(attempts.docs.map((d) => deleteDoc(d.ref)));
+      await deleteDoc(doc(db, "members", m.uid));
+      box.parentElement.remove();
+    } catch (err) { msg.textContent = "Odstránenie sa nepodarilo: " + (err.code || err.message); }
+  });
 }
 
 async function addMember(e) {
