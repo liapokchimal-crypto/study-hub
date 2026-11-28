@@ -4,7 +4,8 @@
 // (window.STUDY_DETECTIVE from assets/detective.js), the Slovak tests, and generated verb-form questions.
 // The day picks the set: each bank is shuffled once per "cycle" and every day takes the next slice, so no question
 // repeats until the whole bank has been used, and the next cycle comes in a different order. The same day gives the
-// same set on every device. For a signed-in member, questions whose last answer (before today) was wrong come back
+// same set on every device. Question ids match those saved by the train and detective games and the test pages.
+// For a signed-in member, questions whose last answer (before today) was wrong come back
 // as "opakovanie" (window.studyHistory from assets/account.js). Each question carries a stable data-id for that.
 // Page: <div id="daily">; ?kurz=es-4 picks the course, ?den=2026-11-28 shows the set of another day.
 
@@ -114,7 +115,11 @@
     if (c.slovak) {
       for (const name of c.slovak) {
         const docu = await fetchPage(BASE + `slovak/${name}.html`);
-        docu.querySelectorAll(".quiz-q").forEach((el, i) => items.push({ id: `sk:${name}:${i + 1}`, html: fromQuizQ(el, `sk:${name}:${i + 1}`) }));
+        // Same id as on the test page itself (assets/study.js), so mistakes made there come back here too.
+        docu.querySelectorAll(".quiz-q").forEach((el, i) => {
+          const id = `/slovak/${name}.html:${i + 1}`;
+          items.push({ id, html: fromQuizQ(el, id) });
+        });
       }
     }
     for (const kit of c.det || []) {

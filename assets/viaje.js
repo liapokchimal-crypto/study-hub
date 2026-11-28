@@ -280,11 +280,13 @@
     if (!res.ok) throw new Error("HTTP " + res.status);
     const doc = new DOMParser().parseFromString(await res.text(), "text/html");
     const questions = [...doc.querySelectorAll(`#parte-${leg.part} .quiz-q`)]
-      .filter((q) => !q.querySelector(".say[hidden]") && (q.dataset.accept || q.dataset.answer))
-      .map((q) => {
+      .map((q, n) => [q, n])
+      .filter(([q]) => !q.querySelector(".say[hidden]") && (q.dataset.accept || q.dataset.answer))
+      .map(([q, n]) => {
         const p = q.querySelector("p").cloneNode(true);
         if (p.firstChild && p.firstChild.nodeType === 3) p.firstChild.textContent = p.firstChild.textContent.replace(/^\s*\d+\.\s*/, "");
         return {
+          id: `viaje:parte-${leg.part}:${n + 1}`, n: n + 1, text: p.textContent.trim().replace(/\s+/g, " "),
           prompt: p.innerHTML,
           explain: q.dataset.explain || "",
           accept: q.dataset.accept ? q.dataset.accept.split("|") : null,
@@ -320,6 +322,7 @@
     const half = Math.ceil(normal.length / 2);
     ride = {
       i, leg, total: all.length, done: 0, mistakes: 0, missed: [],
+      attempt: { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), started: Date.now(), answers: [] },
       queue: [
         ...normal.slice(0, half).map((q) => ({ q })),
         ...timed.map((q, k) => ({ q, timed: true, first: k === 0 })),
@@ -388,9 +391,12 @@
 
     let settled = false;
     let timer = null;
-    const settle = (right, note) => {
+    const settle = (right, note, given) => {
       if (settled) return;
       settled = true;
+      ride.attempt.answers.push({ q: q.n, text: q.text.slice(0, 200), given: String(given).trim().slice(0, 100), right, id: q.id,
+        ...(item.retry ? { retry: true } : {}) });
+      report(false);
       clearTimeout(timer);
       const strip = card.querySelector(".vj-inspector");
       if (strip) strip.classList.add("stopped");
@@ -427,7 +433,7 @@
         input.classList.add(close ? "correct" : "wrong");
         settle(Boolean(close), close
           ? "Správne! " + (exact ? "" : `Pozor na diakritiku: ${close}. `)
-          : `Nesprávne. Správna odpoveď: ${q.accept[0]}. `);
+          : `Nesprávne. Správna odpoveď: ${q.accept[0]}. `, input.value);
       });
       card.querySelectorAll(".vj-keys button").forEach((key) => {
         key.addEventListener("click", () => {
@@ -450,13 +456,27 @@
         btn.addEventListener("click", () => {
           const right = btn.dataset.opt === q.answer;
           mark(btn);
-          settle(right, right ? "Správne! " : "Nesprávne. ");
+          settle(right, right ? "Správne! " : "Nesprávne. ", btn.textContent);
         });
       });
       if (item.timed) {
-        timer = later(() => { mark(null); settle(false, "Čas vypršal. "); }, TIMED_SECONDS * 1000);
+        timer = later(() => { mark(null); settle(false, "Čas vypršal. ", "(čas vypršal)"); }, TIMED_SECONDS * 1000);
       }
     }
+  }
+
+  // Each leg played is announced like a quiz attempt ("study:answer"), so assets/account.js saves it for signed-in members.
+  // correct/answered count first tries only; retries are saved with retry: true.
+  function report(finished, stars) {
+    const a = ride.attempt;
+    const first = a.answers.filter((x) => !x.retry);
+    document.dispatchEvent(new CustomEvent("study:answer", { detail: {
+      quiz: location.pathname.replace(/^.*?\/study-hub\//, "/") + "#etapa-" + (ride.i + 1),
+      title: `El viaje · ${ride.leg.from} → ${ride.leg.to} (${ride.leg.topic})`,
+      attempt: a.id, started: a.started, answers: a.answers.slice(),
+      correct: first.filter((x) => x.right).length, answered: first.length, total: ride.total, finished,
+      game: "viaje", ...(stars ? { stars } : {}),
+    } }));
   }
 
   function arrive() {
@@ -466,6 +486,7 @@
     for (let k = 0; k <= i; k++) progress.stars[k] = progress.stars[k] || 0;
     progress.stars[i] = best;
     saveProgress();
+    report(true, stars);
     const last = i === LEGS.length - 1;
     const nextLeg = LEGS[i + 1];
     const leave = root.querySelector(".vj-leave");

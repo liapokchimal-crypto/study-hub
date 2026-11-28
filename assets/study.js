@@ -100,11 +100,12 @@ function setupQuiz(quiz) {
     if (right) correct++;
     update();
     const text = (q.querySelector("p") || q).textContent.trim().replace(/\s+/g, " ");
-    attempt.answers.push({ q: questions.indexOf(q) + 1, text: text.slice(0, 200), given: String(given).trim().slice(0, 100), right,
-      ...(q.dataset.id ? { id: q.dataset.id } : {}) });
+    const page = location.pathname.replace(/^.*?\/study-hub\//, "/").replace(/\/index\.html$/, "/") + (quizNo > 1 ? "#" + quizNo : "");
+    // Stable question id: the page and position (e.g. /slovak/zvukova-rovina-1-prozodia.html:4), unless the question has its own.
+    const id = q.dataset.id || `${page}:${questions.indexOf(q) + 1}`;
+    attempt.answers.push({ q: questions.indexOf(q) + 1, text: text.slice(0, 200), given: String(given).trim().slice(0, 100), right, id });
     document.dispatchEvent(new CustomEvent("study:answer", { detail: {
-      quiz: quiz.dataset.quizId ||
-        location.pathname.replace(/^.*?\/study-hub\//, "/").replace(/\/index\.html$/, "/") + (quizNo > 1 ? "#" + quizNo : ""),
+      quiz: quiz.dataset.quizId || page,
       title: quiz.dataset.title ||
         (document.querySelector("h1") || document).textContent.trim().replace(/\s+/g, " ") + (quizNo > 1 ? " (" + quizNo + ")" : ""),
       attempt: attempt.id, started: attempt.started, answers: attempt.answers.slice(),

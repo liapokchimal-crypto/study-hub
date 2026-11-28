@@ -573,7 +573,8 @@
     },
   };
 
-  const KIT = KITS[root.dataset.caso] || KITS["leccion-3"];
+  const KIT_KEY = KITS[root.dataset.caso] ? root.dataset.caso : "leccion-3";
+  const KIT = KITS[KIT_KEY];
   const STORE = KIT.store, CASES = KIT.cases, T = KIT.text, draw = KIT.draw;
   if (KIT.wide) root.classList.add("vd-wide");
 
@@ -618,6 +619,7 @@
     game = {
       i, c, mistakes: 0, known: new Set(), smudged: new Set(), notes: [], missed: [],
       queue: c.questions.map((q) => ({ q })),
+      attempt: { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), started: Date.now(), answers: [] },
     };
     root.innerHTML = `
       <div class="vd-board">
@@ -674,6 +676,10 @@
       const exact = q.accept.find((a) => clean(a) === clean(input.value));
       const close = q.accept.find((a) => plain(a) === plain(input.value));
       const right = Boolean(close);
+      const n = game.c.questions.indexOf(q) + 1;
+      game.attempt.answers.push({ q: n, text: `${q.sk} → ${q.es}`.slice(0, 200), given: input.value.trim().slice(0, 100), right,
+        id: `det:${KIT_KEY}:${game.i + 1}:${n}`, ...(item.retry ? { retry: true } : {}) });
+      report(false);
       card.querySelectorAll(".vj-input, .vj-form button, .vj-keys button").forEach((el) => { el.disabled = true; });
       input.classList.add(right ? "correct" : "wrong");
       const feedback = card.querySelector(".vj-feedback");
@@ -760,12 +766,27 @@
     });
   }
 
+  // Each case played is announced like a quiz attempt ("study:answer"), so assets/account.js saves it for signed-in members.
+  // correct/answered count first tries of the witness questions; retries are saved with retry: true.
+  function report(finished, stars) {
+    const a = game.attempt;
+    const first = a.answers.filter((x) => !x.retry);
+    document.dispatchEvent(new CustomEvent("study:answer", { detail: {
+      quiz: location.pathname.replace(/^.*?\/study-hub\//, "/") + "#pripad-" + (game.i + 1),
+      title: `${(document.querySelector("h1")?.textContent || "El detective").trim().replace(/^Hra: /, "")} · Prípad ${game.i + 1}: ${game.c.title}`,
+      attempt: a.id, started: a.started, answers: a.answers.slice(),
+      correct: first.filter((x) => x.right).length, answered: first.length, total: game.c.questions.length, finished,
+      game: "detective", ...(stars ? { stars } : {}),
+    } }));
+  }
+
   function showSolved() {
     const { i, c, mistakes } = game;
     const stars = mistakes <= 1 ? 3 : mistakes <= 3 ? 2 : 1;
     for (let k = 0; k <= i; k++) progress.stars[k] = progress.stars[k] || 0;
     progress.stars[i] = Math.max(stars, progress.stars[i]);
     saveProgress();
+    report(true, stars);
     const last = i === CASES.length - 1;
     root.innerHTML = `<div class="vj-card vj-arrival">
       <div class="vd-solved">

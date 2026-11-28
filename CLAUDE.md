@@ -58,13 +58,13 @@ interface, are written in plain JS with inline SVG drawings, must work at phone 
 in the browser's `localStorage` only. Each game's script and stylesheet carry their own `?v=N`; bump it in the
 pages that link the file whenever it changes.
 
-- **El viaje** (`spanish/viaje.html`, `assets/viaje.js?v=3`, `assets/viaje.css?v=1`): a train trip across Spain.
+- **El viaje** (`spanish/viaje.html`, `assets/viaje.js?v=4`, `assets/viaje.css?v=1`): a train trip across Spain.
   Its questions live in `spanish/viaje-preguntas.html`, a data-only page with one `<div class="quiz" id="parte-N">`
   block per leg in the same `.quiz-q` markup as `assets/study.js` (plus the family tree used by leg 1). A new leg
   needs a `LEGS` entry in `viaje.js` (cities, `part`, scenery theme, postcard fact), the city in `CITIES`, and a
   `parte-N` block. The last three multiple-choice questions of a block form the timed "ticket inspector" round,
   so each block needs at least three.
-- **El detective** (`assets/detective.js?v=3`, `assets/detective.css?v=2`; pages also link `viaje.css` for the shared
+- **El detective** (`assets/detective.js?v=4`, `assets/detective.css?v=2`; pages also link `viaje.css` for the shared
   buttons, cards and inputs): typed answers draw a sketch, then a timed line-up of six. One kit per lesson in `KITS`,
   picked with `<div id="detective" data-caso="leccion-N">`: `spanish/detective.html` (Lección 3, a person),
   `detective-leccion-4.html` (a school desk, `desk()`), `detective-leccion-5.html` (a hideout room, `room()`). A kit has
@@ -76,7 +76,7 @@ pages that link the file whenever it changes.
 
 ## Asset versions (cache busting)
 
-Every page links `assets/style.css?v=N` and `assets/study.js?v=N` (currently `v=8`). Browsers keep cached copies
+Every page links `assets/style.css?v=N` and `assets/study.js?v=N` (currently `v=9`). Browsers keep cached copies
 for ~10 minutes, so whenever `style.css` or `study.js` changes, bump `N` in **every** `.html` file (including
 `templates/lesson-template.html`) in the same commit. New lessons copy the current number from the template.
 
@@ -127,16 +127,16 @@ example sentences yourself; do not reuse the source dialogues, texts, poems or s
 
 ## Accounts and saved results
 
-`assets/account.js?v=3` (a module linked from every page except `viaje-preguntas.html`) uses Firebase project `study-hub-70ec9`:
+`assets/account.js?v=4` (a module linked from every page except `viaje-preguntas.html`) uses Firebase project `study-hub-70ec9`:
 Email/password sign-in and Firestore. It adds a 👤 link to the header and saves each quiz attempt of a signed-in member from the
 `study:answer` events in `assets/study.js` to `members/{uid}/attempts/{id}`. `account.html` shows the sign-in form, own results,
 and for the parent everyone's results and a form to add a member. Access is enforced by `firestore.rules`, pasted by the owner in
-the Firebase console with their UID; the repo copy keeps the placeholder. Games keep stars in `localStorage` only and save nothing.
+the Firebase console with their UID; the repo copy keeps the placeholder. Games keep stars in `localStorage`; each train leg and detective case played is also announced as a `study:answer` event (`game`, `stars`, answers with `retry: true` for second tries) and saved like a quiz. Every saved answer has an `id` (`viaje:parte-X:n`, `det:leccion-N:case:n`, `gen:verb:person:k`, or `/path.html:n` from `study.js`). `account.js` also saves `active`, the seconds the page was on screen with input in the last 2 minutes, and draws the overview (`renderOverview`): streak, 8-week calendar with the day's sessions (a pause over 30 min starts a new one), weekly table, and weak topics from first tries (`LEG_TOPICS`, `DET_TOPICS`, `SK_TOPICS`: add new lessons there).
 Never ask for or handle passwords.
 
 ## Daily practice
 
-`daily.html` with `assets/daily.js?v=1` gives 10 new questions a day per course (`COURSES` in `daily.js`: `es-3`, `es-4`,
+`daily.html` with `assets/daily.js?v=2` gives 10 new questions a day per course (`COURSES` in `daily.js`: `es-3`, `es-4`,
 `es-5`, `es-all`, `sk-zvuk`; `?kurz=` picks one, `?den=YYYY-MM-DD` shows another day). Nothing is written per day. The banks are:
 the train blocks in `spanish/viaje-preguntas.html` (not `parte-1`, which needs the family tree), the detective questions
 (`window.STUDY_DETECTIVE`, set by `detective.js`, which the page also loads), the Slovak test pages, and generated verb-form
