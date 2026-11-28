@@ -390,11 +390,12 @@
       <p class="vj-prompt">${q.prompt}</p>${body}<p class="vj-feedback" aria-live="polite"></p>`;
 
     let settled = false;
+    const shownAt = Date.now();
     let timer = null;
     const settle = (right, note, given) => {
       if (settled) return;
       settled = true;
-      ride.attempt.answers.push({ q: q.n, text: q.text.slice(0, 200), given: String(given).trim().slice(0, 100), right, id: q.id,
+      ride.attempt.answers.push({ q: q.n, text: q.text.slice(0, 200), given: String(given).trim().slice(0, 100), right, id: q.id, t: Date.now(), ms: Date.now() - shownAt,
         ...(item.retry ? { retry: true } : {}) });
       report(false);
       clearTimeout(timer);

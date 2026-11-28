@@ -669,6 +669,7 @@
       <p class="vj-feedback" aria-live="polite"></p>`;
     const input = card.querySelector(".vj-input");
     let settled = false;
+    const shownAt = Date.now();
     card.querySelector(".vj-form").addEventListener("submit", (e) => {
       e.preventDefault();
       if (settled || !clean(input.value)) return;
@@ -677,7 +678,7 @@
       const close = q.accept.find((a) => plain(a) === plain(input.value));
       const right = Boolean(close);
       const n = game.c.questions.indexOf(q) + 1;
-      game.attempt.answers.push({ q: n, text: `${q.sk} → ${q.es}`.slice(0, 200), given: input.value.trim().slice(0, 100), right,
+      game.attempt.answers.push({ q: n, text: `${q.sk} → ${q.es}`.slice(0, 200), given: input.value.trim().slice(0, 100), right, t: Date.now(), ms: Date.now() - shownAt,
         id: `det:${KIT_KEY}:${game.i + 1}:${n}`, ...(item.retry ? { retry: true } : {}) });
       report(false);
       card.querySelectorAll(".vj-input, .vj-form button, .vj-keys button").forEach((el) => { el.disabled = true; });

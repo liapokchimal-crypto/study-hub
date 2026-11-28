@@ -1,4 +1,4 @@
-// Study Hub — "Dnešná úloha": a new set of 10 questions every day, built from the question banks already on the site.
+// Study Hub — "Dnešná úloha": a new set of 30 questions every day (3 rounds of 10), built from the question banks already on the site.
 //
 // Banks (see COURSES): the train-game questions in spanish/viaje-preguntas.html, the detective-game questions
 // (window.STUDY_DETECTIVE from assets/detective.js), the Slovak tests, and generated verb-form questions.
@@ -15,8 +15,9 @@
   const root = document.getElementById("daily");
   if (!root) return;
 
-  const PER_DAY = 10;
-  const MAX_REVIEW = 3;
+  const ROUND = 10, ROUNDS = 3;
+  const PER_DAY = ROUND * ROUNDS;
+  const MAX_REVIEW = 6;
 
   const VERBS = {
     ser: ["soy", "eres", "es", "somos", "sois", "son"],
@@ -51,7 +52,7 @@
       det: ["leccion-3", "leccion-4", "leccion-5"], verbs: ["ser", "estar", "tener", "estudiar", "leer", "escribir", "hacer", "vivir"] },
     "sk-zvuk": { name: "Slovenčina · Zvuková rovina jazyka", body: "slovak", slovak: SLOVAK_TESTS, inputLang: "sk" },
   };
-  const GENERATED_PER_DAY = 2; // only for courses with verbs
+  const GENERATED_PER_DAY = 6; // only for courses with verbs
 
   // ---------- small helpers ----------
 
@@ -235,20 +236,78 @@
       const item = set[i];
       if (p) p.insertAdjacentHTML("afterbegin", `${i + 1}. ${item.review ? '<span class="daily-review">🔁 opakovanie</span> ' : ""}`);
     });
-    box.innerHTML = `<p class="meta">Otázky z banky s ${bank.length} otázkami${c.verbs ? " a 2 nové tvary slovies" : ""}.
+    box.innerHTML = `<p class="meta">Otázky z banky s ${bank.length} otázkami${c.verbs ? ` a ${GENERATED_PER_DAY} nových tvarov slovies` : ""}.
       ${hist === null ? "Prihlás sa, aby sa výsledky ukladali a chybné otázky sa ti neskôr vrátili na zopakovanie."
         : reviews === 1 ? "Vracia sa 1 otázka, ktorá ti naposledy nevyšla."
-        : reviews ? `Vracajú sa ${reviews} otázky, ktoré ti naposledy nevyšli.` : ""}</p>`;
+        : reviews ? `${reviews <= 4 ? "Vracajú sa" : "Vracia sa"} ${reviews} ${reviews <= 4 ? "otázky" : "otázok"}, ktoré ti naposledy nevyšli.` : ""}</p>`;
     box.append(quiz);
     window.studyHub.setupQuiz(quiz);
     if ("speechSynthesis" in window) quiz.querySelectorAll(".say").forEach(window.studyHub.setupSay);
+    setupRounds(quiz);
+  }
 
-    const done = document.createElement("p");
-    done.className = "daily-done";
-    done.hidden = true;
-    done.textContent = "Hotovo na dnes! Zajtra ťa čaká nová sada otázok.";
-    box.append(done);
-    document.addEventListener("study:answer", (e) => { if (e.detail.quiz === quiz.dataset.quizId) done.hidden = !e.detail.finished; });
+  // ---------- rounds of 10 with a checkpoint card after each ----------
+
+  const PRAISE = [
+    [10, ["Bez jedinej chyby, výborne!", "Desať z desiatich, si hviezda!", "Perfektné kolo!"]],
+    [8, ["Výborne, skoro bez chyby!", "Veľmi pekné kolo!", "Super, len tak ďalej!"]],
+    [6, ["Dobrá práca!", "Pekne, väčšina je správne.", "Ide ti to, pokračuj!"]],
+    [0, ["Nevzdávaj sa, ďalšie kolo pôjde lepšie.", "Chyby k učeniu patria. Pozri si vysvetlenia a ide sa ďalej!", "Každá odpoveď ťa niečo naučí. Skús ďalšie kolo!"]],
+  ];
+  const ORDINAL = ["Prvé", "Druhé", "Tretie"];
+  let onAnswer = null;
+
+  function setupRounds(quiz) {
+    const qs = [...quiz.querySelectorAll(".quiz-q")];
+    const rounds = Math.ceil(qs.length / ROUND);
+    const cards = [];
+    const roundOf = (n) => Math.floor((n - 1) / ROUND); // n = 1-based question number
+    const show = (r) => qs.forEach((q, i) => { if (roundOf(i + 1) === r) q.hidden = false; });
+    const reset = () => {
+      qs.forEach((q, i) => { q.hidden = roundOf(i + 1) > 0; });
+      cards.forEach((c) => c.remove());
+      cards.length = 0;
+    };
+    reset();
+
+    if (onAnswer) document.removeEventListener("study:answer", onAnswer);
+    onAnswer = (e) => {
+      const d = e.detail;
+      if (d.quiz !== quiz.dataset.quizId) return;
+      const last = d.answers[d.answers.length - 1];
+      if (!last) return;
+      const r = roundOf(last.q);
+      const inRound = d.answers.filter((x) => roundOf(x.q) === r);
+      const size = Math.min(ROUND, qs.length - r * ROUND);
+      if (inRound.length !== size || cards[r]) return;
+      const right = inRound.filter((x) => x.right).length;
+      const options = PRAISE.find(([min]) => Math.round((10 * right) / size) >= min)[1];
+      const praise = options[Math.floor(Math.random() * options.length)];
+      const finished = r === rounds - 1;
+      const pctDone = Math.round((100 * (r + 1)) / rounds);
+      const card = document.createElement("div");
+      card.className = "daily-checkpoint";
+      card.setAttribute("role", "status");
+      card.innerHTML = `<p class="daily-cp-title">${finished ? "🏆 Dnešná úloha je hotová!" : `🎉 ${ORDINAL[r] || r + 1 + "."} kolo hotové!`}</p>
+        <p><strong>${right} / ${size} správne</strong> – ${esc(praise)}</p>
+        <div class="daily-cp-bar" aria-hidden="true"><span style="width:${pctDone}%"></span></div>
+        <p class="meta">${(r + 1) * ROUND > qs.length ? qs.length : (r + 1) * ROUND} / ${qs.length} otázok${finished
+          ? ` · spolu ${d.correct} / ${d.total} správne. Zajtra ťa čaká nová sada.`
+          : rounds - r - 1 === 1 ? " · ešte posledné kolo do cieľa." : ` · ešte ${rounds - r - 1} kolá do cieľa.`}</p>
+        ${finished ? "" : `<button type="button" class="daily-cp-btn">Pokračovať na ${ORDINAL[r + 1]?.toLowerCase() || r + 2 + "."} kolo →</button>
+          <p class="meta">Na dnes stačí? Aj to je v poriadku, výsledok sa uloží.</p>`}`;
+      qs[Math.min(qs.length, (r + 1) * ROUND) - 1].after(card);
+      cards[r] = card;
+      card.querySelector("button")?.addEventListener("click", (ev) => {
+        ev.target.remove();
+        card.querySelector(".meta:last-child")?.remove();
+        show(r + 1);
+        qs[(r + 1) * ROUND]?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    document.addEventListener("study:answer", onAnswer);
+    quiz.querySelector(".quiz-reset")?.addEventListener("click", reset);
   }
 
   const start = () => (window.studyHub ? render() : document.addEventListener("DOMContentLoaded", render, { once: true }));

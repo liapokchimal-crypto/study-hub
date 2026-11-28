@@ -218,6 +218,27 @@ const pct = (r, n) => (n ? Math.round((100 * r) / n) : null);
 const activeOf = (a) => (typeof a.active === "number" ? a.active : Math.min(a.seconds || 0, (a.answered || 0) * 120));
 const firstTries = (a) => (a.answers || []).filter((x) => !x.retry);
 
+// Signs of guessing. An answer is "fast" when it came less than 3 s after the question appeared (games save ms) or after
+// the previous answer (quizzes). An attempt is flagged with 3+ fast wrong answers, or with 5+ answers averaging under
+// 4 s and fewer than 60 % right. Answers saved before timing existed (no t) are skipped.
+const FAST_MS = 3000;
+function speedOf(a) {
+  const xs = (a.answers || []).filter((x) => x.t).sort((p, q) => p.t - q.t);
+  if (!xs.length) return null;
+  let prev = a.started, n = 0, total = 0, right = 0, fast = 0, fastWrong = 0;
+  xs.forEach((x) => {
+    const ms = typeof x.ms === "number" ? x.ms : x.t - prev;
+    prev = x.t;
+    if (x.retry) return;
+    n++; total += ms; if (x.right) right++;
+    if (ms < FAST_MS) { fast++; if (!x.right) fastWrong++; }
+  });
+  if (!n) return null;
+  const avg = total / n;
+  return { n, avg, fast, fastWrong, flagged: fastWrong >= 3 || (n >= 5 && avg < 4000 && right / n < 0.6) };
+}
+const isDaily = (a) => String(a.quiz || "").startsWith("daily.html");
+
 const LEG_TOPICS = {
   "parte-1": "L3 · La familia", "parte-2": "L3 · Los posesivos", "parte-3": "L3 · Estar y estado civil", "parte-4": "L3 · ¿Cómo es?",
   "parte-5": "L3 · El pelo y los ojos", "parte-6": "L3 · El carácter", "parte-7": "L3 · Preguntas y datos",
@@ -265,10 +286,15 @@ function renderOverview(all, box) {
   const byDay = new Map();
   sessions.forEach((s) => {
     const k = dayKey(s.start);
-    if (!byDay.has(k)) byDay.set(k, { sessions: [], active: 0, answered: 0, right: 0 });
+    if (!byDay.has(k)) byDay.set(k, { sessions: [], active: 0, answered: 0, right: 0, guess: 0, flagged: 0 });
     const d = byDay.get(k);
     d.sessions.push(s); d.active += s.active;
-    s.items.forEach((a) => { const f = firstTries(a); d.answered += f.length || a.answered; d.right += f.length ? f.filter((x) => x.right).length : a.correct; });
+    s.items.forEach((a) => {
+      const f = firstTries(a);
+      d.answered += f.length || a.answered; d.right += f.length ? f.filter((x) => x.right).length : a.correct;
+      const sp = speedOf(a);
+      if (sp) { d.guess += sp.fastWrong; if (sp.flagged) d.flagged++; }
+    });
   });
 
   const now = Date.now(), today = midnight(now);
@@ -277,12 +303,12 @@ function renderOverview(all, box) {
   for (let t = byDay.has(dayKey(today)) ? today : addDays(today, -1); byDay.has(dayKey(t)); t = addDays(t, -1)) streak++;
 
   const weekStats = (from) => {
-    let days = 0, active = 0, answered = 0, right = 0;
+    let days = 0, active = 0, answered = 0, right = 0, guess = 0;
     for (let k = 0; k < 7; k++) {
       const d = byDay.get(dayKey(addDays(from, k)));
-      if (d) { days++; active += d.active; answered += d.answered; right += d.right; }
+      if (d) { days++; active += d.active; answered += d.answered; right += d.right; guess += d.guess; }
     }
-    return { from, days, active, answered, right };
+    return { from, days, active, answered, right, guess };
   };
   const weeks = Array.from({ length: 8 }, (_, i) => weekStats(addDays(monday(now), -7 * i)));
   const [thisW, lastW] = weeks;
@@ -297,7 +323,7 @@ function renderOverview(all, box) {
     const future = t > today;
     cal += `<button type="button" class="rep-cell l${level(d?.active)}${t === today ? " today" : ""}" data-day="${dayKey(t)}"
       ${future ? "disabled" : ""} aria-label="${dm(t)}: ${d ? minText(d.active) : "bez učenia"}">
-      <span>${new Date(t).getDate()}</span>${d ? `<small>${Math.max(1, Math.round(d.active / 60))}′</small>` : ""}</button>`;
+      <span>${new Date(t).getDate()}</span>${d ? `<small>${Math.max(1, Math.round(d.active / 60))}′${d.flagged ? "⚡" : ""}</small>` : ""}</button>`;
   }
   cal += `</div><p class="rep-legend">Menej <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> viac
     (0, do 10, do 20, do 40, nad 40 minút)</p>`;
@@ -324,6 +350,7 @@ function renderOverview(all, box) {
       <div><strong>${thisW.days} / 7 dní</strong><span>tento týždeň (minulý ${lastW.days})</span></div>
       <div><strong>${minText(thisW.active)}</strong><span>tento týždeň${trend(thisW.active, lastW.active)} (minulý ${minText(lastW.active)})</span></div>
       <div><strong>${pct(thisW.right, thisW.answered) ?? "–"} %</strong><span>úspešnosť tento týždeň${trend(pct(thisW.right, thisW.answered), pct(lastW.right, lastW.answered))}</span></div>
+      <div><strong>⚡ ${thisW.guess}</strong><span>rýchlych chýb (pod 3 s) tento týždeň (minulý ${lastW.guess})</span></div>
     </div>
     <p class="meta">Naposledy: ${last ? `${when(last.started)} · ${esc(shortTitle(last.title))}` : "–"}</p>
 
@@ -332,9 +359,9 @@ function renderOverview(all, box) {
     <div class="rep-day" aria-live="polite"></div>
 
     <h3>Týždenný prehľad</h3>
-    <div class="table-scroll"><table class="rep-weeks"><thead><tr><th>Týždeň</th><th>Dni</th><th>Čas</th><th>Otázky</th><th>Správne</th></tr></thead>
+    <div class="table-scroll"><table class="rep-weeks"><thead><tr><th>Týždeň</th><th>Dni</th><th>Čas</th><th>Otázky</th><th>Správne</th><th>⚡</th></tr></thead>
       <tbody>${weeks.map((w) => `<tr><td>${dm(w.from)} – ${dm(addDays(w.from, 6))}</td><td>${w.days}</td><td>${w.active ? minText(w.active) : "–"}</td>
-        <td>${w.answered || "–"}</td><td>${pct(w.right, w.answered) == null ? "–" : pct(w.right, w.answered) + " %"}</td></tr>`).join("")}</tbody></table></div>
+        <td>${w.answered || "–"}</td><td>${pct(w.right, w.answered) == null ? "–" : pct(w.right, w.answered) + " %"}</td><td>${w.guess || "–"}</td></tr>`).join("")}</tbody></table></div>
 
     <h3>Slabé miesta</h3>
     <p class="meta">Úspešnosť pri prvom pokuse ${pool === recent ? "za posledné 4 týždne" : "za celý čas"}, od najslabšej témy (témy s aspoň 5 odpoveďami).</p>
@@ -347,7 +374,8 @@ function renderOverview(all, box) {
 
     <details class="rep-all"><summary>Všetky výsledky podľa testov a hier</summary><div></div></details>
     <p class="meta">Čas = aktívny čas: stránka je na obrazovke a dieťa s ňou pracuje (ťuká, píše, posúva). Pauzy dlhšie ako
-      2 minúty sa nerátajú. Pri záznamoch spred tejto funkcie je čas len odhadnutý. Hry sa ukladajú až od tejto verzie.</p>
+      2 minúty sa nerátajú. ⚡ = rýchla chyba: zlá odpoveď daná do 3 sekúnd (pri teste od predchádzajúcej odpovede,
+      v hre od zobrazenia otázky). „Možno tipoval“ sa ukáže pri 3 a viac rýchlych chybách alebo pri veľmi rýchlom a slabom pokuse. Pri záznamoch spred tejto funkcie je čas len odhadnutý. Hry sa ukladajú až od tejto verzie.</p>
   </div>`;
 
   const dayBox = box.querySelector(".rep-day");
@@ -358,12 +386,15 @@ function renderOverview(all, box) {
     const label = new Date(y, mo - 1, da).toLocaleDateString("sk-SK", { weekday: "long", day: "numeric", month: "numeric" });
     if (!d) { dayBox.innerHTML = `<p><strong>${label}</strong>: bez učenia.</p>`; return; }
     dayBox.innerHTML = `<p><strong>${label}</strong> · ${minText(d.active)} · ${d.sessions.length} ${d.sessions.length === 1 ? "blok" : d.sessions.length <= 4 ? "bloky" : "blokov"}
-      · ${d.answered} otázok · ${pct(d.right, d.answered)} % správne</p>
+      · ${d.answered} otázok · ${pct(d.right, d.answered)} % správne${d.guess ? ` · <span class="rep-flag">⚡ ${d.guess} rýchlych chýb</span>` : ""}</p>
       ${d.sessions.map((s) => `<div class="rep-session"><p><strong>${hm(s.start)} – ${hm(s.end)}</strong> · ${minText(s.active)} aktívne</p>
         <ul>${s.items.map((a) => {
           const wrong = firstTries(a).filter((x) => !x.right);
+          const sp = speedOf(a);
           return `<li>${esc(shortTitle(a.title))}: <strong>${a.correct} / ${a.total}</strong>${a.stars ? " " + "★".repeat(a.stars) : ""}
-            ${a.finished ? "" : " <em>(nedokončené)</em>"} <span class="meta">${minText(activeOf(a))}</span>
+            ${a.finished ? "" : isDaily(a) ? ` <em>(kolá: ${Math.floor(a.answered / 10)} z ${Math.ceil(a.total / 10)})</em>` : " <em>(nedokončené)</em>"}
+            <span class="meta">${minText(activeOf(a))}${sp ? ` · priemerne ${Math.round(sp.avg / 1000)} s na otázku` : ""}</span>
+            ${sp && (sp.flagged || sp.fastWrong) ? `<br><span class="rep-flag">⚡ ${sp.fast} ${sp.fast === 1 ? "odpoveď" : sp.fast <= 4 ? "odpovede" : "odpovedí"} pod 3 s, z toho ${sp.fastWrong} zle${sp.flagged ? " – možno tipoval" : ""}</span>` : ""}
             ${wrong.length ? `<ul class="account-wrong">${wrong.slice(0, 6).map((x) => `<li>${esc(x.text)} → <span class="bad">${esc(x.given)}</span></li>`).join("")}
               ${wrong.length > 6 ? `<li>… a ďalšie (${wrong.length - 6})</li>` : ""}</ul>` : ""}</li>`;
         }).join("")}</ul></div>`).join("")}`;

@@ -273,3 +273,10 @@ footer { color: var(--muted); font-size: 14px; text-align: center; padding: 24px
 .rep-bar .mid { background: #d4a017; }
 .rep-bar .good { background: var(--good); }
 .rep-all { margin: 20px 0 8px; }
+.daily-checkpoint { margin: 16px 0; padding: 16px; border: 2px solid var(--good); border-radius: 12px; background: var(--good-soft); text-align: center; }
+.daily-checkpoint p { margin: 6px 0; }
+.daily-cp-title { font-size: 1.25rem; font-weight: 700; }
+.daily-cp-bar { height: 10px; margin: 10px auto; max-width: 320px; border-radius: 5px; background: var(--border); overflow: hidden; }
+.daily-cp-bar span { display: block; height: 100%; background: var(--good); }
+.daily-cp-btn { font: inherit; font-weight: 600; margin-top: 8px; padding: 10px 18px; border: 0; border-radius: 10px; background: var(--good); color: #fff; cursor: pointer; }
+.rep-flag { color: var(--bad); font-size: 14px; }
