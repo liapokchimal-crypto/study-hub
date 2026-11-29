@@ -18,7 +18,7 @@ templates/lesson-template.html   copy this for every new lesson
 <subject>/<slug>.html      one lesson per file, slug in lowercase-with-dashes
 ```
 
-Subjects so far: `spanish`, `slovak`, `math`, `chemistry`. Subject pages group their items under one `<h2>` per textbook
+Subjects so far: `spanish`, `slovak` (`math` and `chemistry` were removed at the owner's request; their CSS colours remain). Subject pages group their items under one `<h2>` per textbook
 lesson or topic (Spanish: Lección 3, 4, 5; Slovak: Zvuková rovina jazyka). A new subject needs: a folder with `index.html`
 (copy an existing subject page), a card on the home page, and a `--<subject>` color + `.<subject>` class in `style.css`.
 
@@ -136,7 +136,7 @@ Never ask for or handle passwords.
 
 ## Daily practice
 
-`daily.html` with `assets/daily.js?v=3` gives 30 new questions a day per course in 3 rounds of 10 (the next round shows after a checkpoint card with praise; `ROUND`, `ROUNDS`, `PRAISE`) (`COURSES` in `daily.js`: `es-3`, `es-4`,
+`daily.html` with `assets/daily.js?v=4` gives 30 new questions a day per course in 3 rounds of 10 (the next round shows after a checkpoint card with praise; `ROUND`, `ROUNDS`, `PRAISE`) (`COURSES` in `daily.js`: `es-3`, `es-4`,
 `es-5`, `es-all`, `sk-zvuk`; `?kurz=` picks one, `?den=YYYY-MM-DD` shows another day). Nothing is written per day. The banks are:
 the train blocks in `spanish/viaje-preguntas.html` (not `parte-1`, which needs the family tree), the detective questions
 (`window.STUDY_DETECTIVE`, set by `detective.js`, which the page also loads), the Slovak test pages, and generated verb-form

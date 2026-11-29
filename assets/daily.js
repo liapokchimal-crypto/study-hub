@@ -294,8 +294,7 @@
         <p class="meta">${(r + 1) * ROUND > qs.length ? qs.length : (r + 1) * ROUND} / ${qs.length} otázok${finished
           ? ` · spolu ${d.correct} / ${d.total} správne. Zajtra ťa čaká nová sada.`
           : rounds - r - 1 === 1 ? " · ešte posledné kolo do cieľa." : ` · ešte ${rounds - r - 1} kolá do cieľa.`}</p>
-        ${finished ? "" : `<button type="button" class="daily-cp-btn">Pokračovať na ${ORDINAL[r + 1]?.toLowerCase() || r + 2 + "."} kolo →</button>
-          <p class="meta">Na dnes stačí? Aj to je v poriadku, výsledok sa uloží.</p>`}`;
+        ${finished ? "" : `<button type="button" class="daily-cp-btn">Pokračovať na ${ORDINAL[r + 1]?.toLowerCase() || r + 2 + "."} kolo →</button>`}`;
       qs[Math.min(qs.length, (r + 1) * ROUND) - 1].after(card);
       cards[r] = card;
       card.querySelector("button")?.addEventListener("click", (ev) => {
