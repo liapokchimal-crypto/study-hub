@@ -17,6 +17,13 @@ service cloud.firestore {
         allow create, update: if isMember(uid);
         allow delete: if isParent();
       }
+      // Tasks from the parent: the member reads them and may only tick them off (done, doneAt).
+      match /tasks/{taskId} {
+        allow read: if isParent() || isMember(uid);
+        allow create, delete: if isParent();
+        allow update: if isParent()
+          || (isMember(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'doneAt']));
+      }
     }
   }
 }

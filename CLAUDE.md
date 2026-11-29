@@ -76,8 +76,8 @@ pages that link the file whenever it changes.
 
 ## Asset versions (cache busting)
 
-Every page links `assets/style.css?v=N` and `assets/study.js?v=N` (currently `v=10`). Browsers keep cached copies
-for ~10 minutes, so whenever `style.css` or `study.js` changes, bump `N` in **every** `.html` file (including
+Every page links `assets/style.css?v=N` (currently `v=11`) and `assets/study.js?v=N` (currently `v=10`). Browsers keep cached copies
+for ~10 minutes, so whenever `style.css` or `study.js` changes, bump its `N` in **every** `.html` file (including
 `templates/lesson-template.html`) in the same commit. New lessons copy the current number from the template.
 
 ## Previewing
@@ -127,7 +127,7 @@ example sentences yourself; do not reuse the source dialogues, texts, poems or s
 
 ## Accounts and saved results
 
-`assets/account.js?v=5` (a module linked from every page except `viaje-preguntas.html`) uses Firebase project `study-hub-70ec9`:
+`assets/account.js?v=6` (a module linked from every page except `viaje-preguntas.html`) uses Firebase project `study-hub-70ec9`:
 Email/password sign-in and Firestore. It adds a 👤 link to the header and saves each quiz attempt of a signed-in member from the
 `study:answer` events in `assets/study.js` to `members/{uid}/attempts/{id}`. `account.html` shows the sign-in form, own results,
 and for the parent everyone's results and a form to add a member. Access is enforced by `firestore.rules`, pasted by the owner in
@@ -145,3 +145,11 @@ up to 3 questions answered wrong before today come back (`window.studyHistory` f
 `data-id`, which `study.js` saves with the answer). Ids come from a question's position in its block or case, so add new
 questions at the end and never reorder or delete existing ones. A new lesson needs a `COURSES` entry; new tests for a subject
 go into its page list (like `SLOVAK_TESTS`).
+
+## Tasks from the parent
+
+On `account.html` the parent assigns tasks to a member (text, optional due date): `members/{uid}/tasks/{id}` =
+`{text, due, created, done, doneAt}`. `account.js` shows a signed-in member's open tasks as a 📋 badge on the header link,
+a count in the tab title, a `<dialog>` on the first page opened (again for a new task, or 3 hours after "Pripomenúť neskôr";
+`SEEN_KEY` in `localStorage`), and a "Moje úlohy" list on `account.html`. The member can only tick a task off
+(`done`, `doneAt`), as `firestore.rules` enforces; the parent can reopen or delete it. The parent's own account gets no tasks.

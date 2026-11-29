@@ -3,6 +3,8 @@
 // Loaded as a module on every page. It adds a sign-in link to the site header, saves every quiz attempt of a
 // signed-in member (from the "study:answer" events of assets/study.js) to members/{uid}/attempts/{id}, and runs
 // account.html: sign-in form, own results, and for the parent everyone's results plus a form to add a member.
+// It also shows tasks the parent assigns to a member (members/{uid}/tasks/{id}): a badge on the header link, a dialog
+// on the first page opened, and a list on account.html.
 // Lessons stay public; only saving and viewing results needs an account. The Firestore rules (pasted in the
 // Firebase console, see CLAUDE.md) decide who may read and write: the parent is the account whose UID is in them.
 
@@ -94,11 +96,189 @@ onAuthStateChanged(auth, async (u) => {
       if (snap.exists()) member = snap.data();
     } catch (e) { /* not a member, or offline before the first load */ }
   }
-  link.textContent = u ? `👤 ${member?.name || "Môj účet"}` : "👤 Prihlásiť sa";
+  showLink();
   if (member) { pending.forEach(save); pending.clear(); }
+  await loadMyTasks();
   if (document.getElementById("daily") && !window.studyHistory) shareHistory();
   if (page) renderPage();
 });
+
+// ---------- tasks ----------
+// The parent assigns tasks on account.html: members/{uid}/tasks/{id} = { text, due ("YYYY-MM-DD" or ""), created, done,
+// doneAt }. A member (not the parent) sees open tasks as a badge on the header link and in the tab title, in a dialog
+// on the first page opened (again when a new task arrives or REMIND_MS after "Pripomenúť neskôr"), and on account.html,
+// where they are marked done. The rules let a member change only done/doneAt.
+
+const REMIND_MS = 3 * 3600000;
+const SEEN_KEY = "study-tasks-seen";
+const baseTitle = document.title;
+let myTasks = []; // the signed-in member's tasks
+let myTaskBox = null; // the member's task list on account.html, when shown
+
+const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const isoText = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("sk-SK", { day: "numeric", month: "numeric", year: "numeric" }); };
+const openOf = (list) => list.filter((t) => !t.done);
+const tasksOf = (uid) => getDocs(collection(db, "members", uid, "tasks"))
+  .then((snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.created || 0) - (b.created || 0)));
+const openText = (n) => (n === 1 ? "1 nesplnenú úlohu" : n <= 4 ? `${n} nesplnené úlohy` : `${n} nesplnených úloh`);
+
+function taskMeta(t) {
+  const late = !t.done && t.due && t.due < isoToday();
+  const due = t.due ? ` · <span class="${late ? "bad" : ""}">termín ${isoText(t.due)}${late ? " (po termíne)" : t.due === isoToday() ? " (dnes)" : ""}</span>` : "";
+  return `zadané ${new Date(t.created).toLocaleDateString("sk-SK", { day: "numeric", month: "numeric" })}${due}${t.done && t.doneAt ? ` · splnené ${when(t.doneAt)}` : ""}`;
+}
+const taskLi = (t, buttons) => `<li data-id="${esc(t.id)}" class="${t.done ? "done" : ""}"><div><strong>${esc(t.text)}</strong><span class="meta">${taskMeta(t)}</span></div>${buttons}</li>`;
+
+function showLink() {
+  const n = member && !member.parent ? openOf(myTasks).length : 0;
+  link.textContent = user ? `👤 ${member?.name || "Môj účet"}` : "👤 Prihlásiť sa";
+  if (n) link.insertAdjacentHTML("afterbegin", `<span class="task-badge">📋 ${n}</span> `);
+  link.title = n ? "Nesplnené úlohy: " + n : "";
+  document.title = (n ? `(${n}) ` : "") + baseTitle;
+}
+
+async function loadMyTasks() {
+  myTasks = [];
+  if (user && member && !member.parent) {
+    try { myTasks = await tasksOf(user.uid); } catch (e) { /* offline, or rules without tasks yet */ }
+  }
+  showLink();
+  if (openOf(myTasks).length) splash();
+}
+
+async function setDone(uid, t, done) {
+  const data = done ? { done: true, doneAt: Date.now() } : { done: false, doneAt: null };
+  await updateDoc(doc(db, "members", uid, "tasks", t.id), data);
+  Object.assign(t, data);
+}
+
+function afterMyTasks() {
+  showLink();
+  if (myTaskBox?.isConnected) renderMyTasks(myTaskBox);
+}
+
+// The attention dialog: a native <dialog> (all current browsers), shown over the page with a dimmed background.
+function splash() {
+  const open = openOf(myTasks);
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch (e) { /* storage blocked */ }
+  const known = new Set(seen.ids || []);
+  if (open.every((t) => known.has(t.id)) && Date.now() - (seen.at || 0) < REMIND_MS) return;
+  const remember = () => {
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify({ at: Date.now(), ids: myTasks.map((t) => t.id) })); } catch (e) { /* storage blocked */ }
+  };
+
+  const dlg = document.createElement("dialog");
+  dlg.className = "task-splash";
+  dlg.lang = "sk";
+  dlg.setAttribute("aria-labelledby", "task-splash-title");
+  dlg.innerHTML = `<div class="task-splash-icon" aria-hidden="true">📋</div>
+    <h2 id="task-splash-title" tabindex="-1" autofocus>Máš ${openText(open.length)}</h2>
+    <p class="meta">Úlohy od rodiča. Keď niektorú splníš, ťukni na <strong>Hotovo</strong>.</p>
+    <ul class="task-list">${open.map((t) => taskLi(t, `<button type="button" class="task-btn task-done">✅ Hotovo</button>`)).join("")}</ul>
+    <button type="button" class="task-later">Pripomenúť neskôr</button>`;
+  // Closing by button cleans up at once; the "close" event (sent later, e.g. after Esc) is only the fallback.
+  let closed = false;
+  const finish = () => { if (closed) return; closed = true; remember(); dlg.remove(); };
+  const close = () => { if (dlg.open && dlg.close) dlg.close(); finish(); };
+  dlg.addEventListener("close", finish);
+  dlg.querySelector(".task-later").addEventListener("click", close);
+  dlg.querySelectorAll(".task-done").forEach((b) => b.addEventListener("click", async () => {
+    const li = b.closest("li");
+    const t = myTasks.find((x) => x.id === li.dataset.id);
+    b.disabled = true;
+    b.textContent = "Ukladám…";
+    try {
+      await setDone(user.uid, t, true);
+      li.classList.add("done");
+      b.textContent = "👍 Splnené";
+      afterMyTasks();
+      if (!openOf(myTasks).length) {
+        dlg.querySelector("h2").textContent = "Výborne, všetko splnené! 🎉";
+        setTimeout(close, 1800);
+      }
+    } catch (e) {
+      b.disabled = false;
+      b.textContent = "✅ Hotovo";
+    }
+  }));
+  document.body.append(dlg);
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+}
+
+// The member's own list on account.html.
+function renderMyTasks(box) {
+  myTaskBox = box;
+  const open = openOf(myTasks);
+  const done = myTasks.filter((t) => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  box.innerHTML = (open.length
+    ? `<ul class="task-list">${open.map((t) => taskLi(t, `<button type="button" class="task-btn task-done">✅ Hotovo</button>`)).join("")}</ul>`
+    : "<p>Žiadne nesplnené úlohy. 👍</p>") +
+    (done.length ? `<details><summary>Splnené (${done.length})</summary><ul class="task-list">${done.map((t) => taskLi(t, "")).join("")}</ul></details>` : "");
+  box.querySelectorAll(".task-done").forEach((b) => b.addEventListener("click", async () => {
+    b.disabled = true;
+    try { await setDone(user.uid, myTasks.find((x) => x.id === b.closest("li").dataset.id), true); afterMyTasks(); }
+    catch (e) { b.disabled = false; }
+  }));
+}
+
+// The parent's task list and form for one member.
+function parentTasks(m, box, summary) {
+  box.innerHTML = `<h3>📋 Úlohy</h3><ul class="task-list"><li class="meta">Načítavam…</li></ul>
+    <form class="account-form task-form">
+      <label>Nová úloha <input name="text" required maxlength="200" placeholder="napr. vypýtať od spolužiakov materiály k lekcii 5"></label>
+      <label>Termín (nepovinné) <input type="date" name="due"></label>
+      <button type="submit">Zadať úlohu</button>
+      <p class="account-msg" aria-live="polite"></p>
+    </form>`;
+  const list = box.querySelector(".task-list");
+  const form = box.querySelector("form");
+  const msg = form.querySelector(".account-msg");
+  const badge = document.createElement("span");
+  badge.className = "task-badge";
+  summary.append(badge);
+  let tasks = [];
+  const draw = () => {
+    const open = openOf(tasks);
+    badge.textContent = open.length ? "📋 " + open.length : "";
+    badge.hidden = !open.length;
+    const done = tasks.filter((t) => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+    const del = `<button type="button" class="task-btn task-del" aria-label="Zmazať úlohu">🗑️</button>`;
+    list.innerHTML = tasks.length
+      ? open.map((t) => taskLi(t, del)).join("") +
+        done.map((t) => taskLi(t, `<button type="button" class="task-btn task-reopen">↩️ Znova otvoriť</button>${del}`)).join("")
+      : `<li class="meta">Zatiaľ žiadne úlohy.</li>`;
+    list.querySelectorAll("li[data-id]").forEach((li) => {
+      const t = tasks.find((x) => x.id === li.dataset.id);
+      li.querySelector(".task-reopen")?.addEventListener("click", async () => {
+        try { await setDone(m.uid, t, false); draw(); } catch (e) { msg.textContent = "Zmena sa nepodarila: " + (e.code || e.message); }
+      });
+      li.querySelector(".task-del").addEventListener("click", async () => {
+        if (!confirm(`Zmazať úlohu „${t.text}“?`)) return;
+        try { await deleteDoc(doc(db, "members", m.uid, "tasks", t.id)); tasks = tasks.filter((x) => x !== t); draw(); }
+        catch (e) { msg.textContent = "Zmazanie sa nepodarilo: " + (e.code || e.message); }
+      });
+    });
+  };
+  tasksOf(m.uid).then((t) => { tasks = t; draw(); }).catch(() => {
+    list.innerHTML = `<li class="bad">Úlohy sa nepodarilo načítať. Sú vo Firebase už nové pravidlá z firestore.rules?</li>`;
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = form.text.value.trim();
+    if (!text) return;
+    msg.textContent = "Ukladám…";
+    const ref = doc(collection(db, "members", m.uid, "tasks"));
+    const t = { text, due: form.due.value || "", created: Date.now(), done: false, doneAt: null };
+    try {
+      await setDoc(ref, t);
+      tasks.push({ id: ref.id, ...t });
+      draw();
+      form.reset();
+      msg.textContent = "Úloha je zadaná. Uvidí ju hneď, ako otvorí stránku prihlásený.";
+    } catch (err) { msg.textContent = "Zadanie sa nepodarilo: " + (err.code || err.message); }
+  });
+}
 
 // For daily.html (assets/daily.js): the member's saved attempts, so wrongly answered questions can come back.
 // Resolves to null when nobody is signed in or the account is not a member.
@@ -170,8 +350,9 @@ async function renderPage() {
     for (const m of members.filter((x) => !x.parent).concat(members.filter((x) => x.parent))) {
       const box = document.createElement("details");
       box.innerHTML = `<summary>${esc(m.name)} <span class="meta">${esc(m.email)}</span></summary>
-        <details class="account-manage"><summary>⚙️ Upraviť člena</summary></details><div>Načítavam…</div>`;
+        <details class="account-manage"><summary>⚙️ Upraviť člena</summary></details>${m.parent ? "" : '<div class="task-box"></div>'}<div>Načítavam…</div>`;
       manageMember(m, box.querySelector(".account-manage"));
+      if (!m.parent) parentTasks(m, box.querySelector(".task-box"), box.querySelector(":scope > summary"));
       box.addEventListener("toggle", () => { if (box.open) showResults(m.uid, box.lastElementChild); }, { once: true });
       list.append(box);
     }
@@ -183,7 +364,8 @@ async function renderPage() {
     body.innerHTML = `<p>Tento účet zatiaľ nemá povolené ukladanie výsledkov. Požiadaj rodiča, aby ťa pridal.</p>`;
     return;
   }
-  body.innerHTML = `<h2>Môj prehľad</h2><div></div>`;
+  body.innerHTML = `<h2>📋 Moje úlohy</h2><div class="task-box"></div><h2>Môj prehľad</h2><div></div>`;
+  renderMyTasks(body.querySelector(".task-box"));
   showResults(user.uid, body.lastElementChild);
 }
 
@@ -437,7 +619,7 @@ function manageMember(m, box) {
       <button type="submit">Uložiť meno</button>
     </form>
     <p><button type="button" class="account-out" data-act="reset">Poslať e-mail na zmenu hesla</button></p>
-    ${self ? "" : `<p><button type="button" class="account-out account-danger" data-act="remove">Odstrániť člena a jeho výsledky</button></p>`}
+    ${self ? "" : `<p><button type="button" class="account-out account-danger" data-act="remove">Odstrániť člena, jeho výsledky a úlohy</button></p>`}
     <p class="account-msg" aria-live="polite"></p>
     <p class="meta">Prihlasovací e-mail (${esc(m.email)}) sa tu meniť nedá. Ak treba iný, odstráň člena a pridaj ho znova s novým e-mailom.</p>`);
   const msg = box.querySelector(".account-msg");
@@ -464,11 +646,12 @@ function manageMember(m, box) {
     } catch (err) { msg.textContent = "Odoslanie sa nepodarilo: " + (err.code || err.message); }
   });
   box.querySelector("[data-act=remove]")?.addEventListener("click", async () => {
-    if (!confirm(`Naozaj odstrániť člena ${m.name}? Jeho uložené výsledky sa natrvalo vymažú a jeho nové výsledky sa už nebudú ukladať. Vrátiť sa to nedá.`)) return;
+    if (!confirm(`Naozaj odstrániť člena ${m.name}? Jeho uložené výsledky a úlohy sa natrvalo vymažú a jeho nové výsledky sa už nebudú ukladať. Vrátiť sa to nedá.`)) return;
     msg.textContent = "Odstraňujem…";
     try {
       const attempts = await getDocs(collection(db, "members", m.uid, "attempts"));
-      await Promise.all(attempts.docs.map((d) => deleteDoc(d.ref)));
+      const tasks = await getDocs(collection(db, "members", m.uid, "tasks")).catch(() => ({ docs: [] }));
+      await Promise.all(attempts.docs.concat(tasks.docs).map((d) => deleteDoc(d.ref)));
       await deleteDoc(doc(db, "members", m.uid));
       box.parentElement.remove();
     } catch (err) { msg.textContent = "Odstránenie sa nepodarilo: " + (err.code || err.message); }
