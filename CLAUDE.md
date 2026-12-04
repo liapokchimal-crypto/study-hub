@@ -58,7 +58,7 @@ interface, are written in plain JS with inline SVG drawings, must work at phone 
 in the browser's `localStorage` only. Each game's script and stylesheet carry their own `?v=N`; bump it in the
 pages that link the file whenever it changes.
 
-- **El viaje** (`spanish/viaje.html`, `assets/viaje.js?v=5`, `assets/viaje.css?v=1`): a train trip across Spain.
+- **El viaje** (`spanish/viaje.html`, `assets/viaje.js?v=6`, `assets/viaje.css?v=1`): a train trip across Spain.
   Its questions live in `spanish/viaje-preguntas.html`, a data-only page with one `<div class="quiz" id="parte-N">`
   block per leg in the same `.quiz-q` markup as `assets/study.js` (plus the family tree used by leg 1). A new leg
   needs a `LEGS` entry in `viaje.js` (cities, `part`, scenery theme, postcard fact), the city in `CITIES`, and a
@@ -107,7 +107,7 @@ The site updates about 1 minute after the push. Git and gh live in `C:\Program F
 
 `assets/viaje.js` holds one route per Spanish lesson in `ROUTES` (legs, train colours, own `localStorage` key). A page picks its
 route with `<div id="viaje" data-ruta="leccion-N">`: `spanish/viaje.html` (Lección 3, the default), `spanish/viaje-leccion-4.html`
-(Santiago → Cádiz) and `spanish/viaje-leccion-5.html` (Girona → Málaga). Question blocks for these are `#parte-4-1` … `#parte-5-6` in
+(Santiago → Huelva) and `spanish/viaje-leccion-5.html` (Girona → Málaga). Question blocks for these are `#parte-4-1` … `#parte-4-7`, `#parte-5-1` … `#parte-5-6` in
 `spanish/viaje-preguntas.html`. A new lesson needs a `ROUTES` entry, its cities in `CITIES`, the question blocks, a copy of
 `viaje-leccion-4.html` and an `<h2>` section on `spanish/index.html`. Vary the cities, scenery themes and train colours per route.
 
@@ -127,7 +127,7 @@ example sentences yourself; do not reuse the source dialogues, texts, poems or s
 
 ## Accounts and saved results
 
-`assets/account.js?v=6` (a module linked from every page except `viaje-preguntas.html`) uses Firebase project `study-hub-70ec9`:
+`assets/account.js?v=7` (a module linked from every page except `viaje-preguntas.html`) uses Firebase project `study-hub-70ec9`:
 Email/password sign-in and Firestore. It adds a 👤 link to the header and saves each quiz attempt of a signed-in member from the
 `study:answer` events in `assets/study.js` to `members/{uid}/attempts/{id}`. `account.html` shows the sign-in form, own results,
 and for the parent everyone's results and a form to add a member. Access is enforced by `firestore.rules`, pasted by the owner in
@@ -136,7 +136,7 @@ Never ask for or handle passwords.
 
 ## Daily practice
 
-`daily.html` with `assets/daily.js?v=4` gives 30 new questions a day per course in 3 rounds of 10 (the next round shows after a checkpoint card with praise; `ROUND`, `ROUNDS`, `PRAISE`) (`COURSES` in `daily.js`: `es-3`, `es-4`,
+`daily.html` with `assets/daily.js?v=5` gives 30 new questions a day per course in 3 rounds of 10 (the next round shows after a checkpoint card with praise; `ROUND`, `ROUNDS`, `PRAISE`) (`COURSES` in `daily.js`: `es-3`, `es-4`,
 `es-5`, `es-all`, `sk-zvuk`; `?kurz=` picks one, `?den=YYYY-MM-DD` shows another day). Nothing is written per day. The banks are:
 the train blocks in `spanish/viaje-preguntas.html` (not `parte-1`, which needs the family tree), the detective questions
 (`window.STUDY_DETECTIVE`, set by `detective.js`, which the page also loads), the Slovak test pages, and generated verb-form

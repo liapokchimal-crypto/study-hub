@@ -425,7 +425,7 @@ const LEG_TOPICS = {
   "parte-1": "L3 · La familia", "parte-2": "L3 · Los posesivos", "parte-3": "L3 · Estar y estado civil", "parte-4": "L3 · ¿Cómo es?",
   "parte-5": "L3 · El pelo y los ojos", "parte-6": "L3 · El carácter", "parte-7": "L3 · Preguntas y datos",
   "parte-4-1": "L4 · El material escolar", "parte-4-2": "L4 · Hay, cuántos, muchos", "parte-4-3": "L4 · Los colores",
-  "parte-4-4": "L4 · El instituto", "parte-4-5": "L4 · Los verbos", "parte-4-6": "L4 · Asignaturas y notas",
+  "parte-4-4": "L4 · El instituto", "parte-4-5": "L4 · Los verbos", "parte-4-6": "L4 · Asignaturas y notas", "parte-4-7": "L4 · Colores, formas y el cuerpo",
   "parte-5-1": "L5 · ¿Dónde vives?", "parte-5-2": "L5 · Las habitaciones", "parte-5-3": "L5 · Muebles y electrodomésticos",
   "parte-5-4": "L5 · ¿Dónde está?", "parte-5-5": "L5 · Hay o está", "parte-5-6": "L5 · Ser, estar, hay",
 };

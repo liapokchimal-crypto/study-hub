@@ -44,11 +44,11 @@
 
   const COURSES = {
     "es-3": { name: "Španielčina · Lección 3", body: "spanish", viaje: range("parte-", 2, 7), det: ["leccion-3"], verbs: ["ser", "estar", "tener"] },
-    "es-4": { name: "Španielčina · Lección 4", body: "spanish", viaje: range("parte-4-", 1, 6), det: ["leccion-4"],
+    "es-4": { name: "Španielčina · Lección 4", body: "spanish", viaje: range("parte-4-", 1, 7), det: ["leccion-4"],
       verbs: ["estudiar", "hablar", "necesitar", "leer", "aprender", "escribir", "hacer"] },
     "es-5": { name: "Španielčina · Lección 5", body: "spanish", viaje: range("parte-5-", 1, 6), det: ["leccion-5"], verbs: ["vivir", "estar", "ser"] },
     "es-all": { name: "Španielčina · všetky lekcie", body: "spanish",
-      viaje: [...range("parte-", 2, 7), ...range("parte-4-", 1, 6), ...range("parte-5-", 1, 6)],
+      viaje: [...range("parte-", 2, 7), ...range("parte-4-", 1, 7), ...range("parte-5-", 1, 6)],
       det: ["leccion-3", "leccion-4", "leccion-5"], verbs: ["ser", "estar", "tener", "estudiar", "leer", "escribir", "hacer", "vivir"] },
     "sk-zvuk": { name: "Slovenčina · Zvuková rovina jazyka", body: "slovak", slovak: SLOVAK_TESTS, inputLang: "sk" },
   };

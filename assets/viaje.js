@@ -31,6 +31,7 @@
     Salamanca: { at: [-5.66, 40.97], label: [8, 5, "start"] },
     "Cáceres": { at: [-6.37, 39.47], label: [8, 4, "start"] },
     "Cádiz": { at: [-6.29, 36.53], label: [8, 6, "start"] },
+    Huelva: { at: [-6.95, 37.26], label: [-8, 4, "end"] },
     Girona: { at: [2.82, 41.98], label: [-8, 1, "end"] },
     Tarragona: { at: [1.25, 41.12], label: [-8, 4, "end"] },
     Teruel: { at: [-1.11, 40.34], label: [-8, 4, "end"] },
@@ -59,7 +60,7 @@
       { from: "Córdoba", to: "Sevilla", part: 7, topic: "Preguntas y datos", theme: "sunset", icon: "💃",
         fact: "Hlavné mesto Andalúzie a kolíska flamenca. Veža Giralda bola pôvodne minaretom." },
     ] },
-    "leccion-4": { store: "viaje-leccion-4", lesson: 4, whole: "zo Santiaga do Cádizu", train: "#1f6f5c", stripe: "#f4f1ea", legs: [
+    "leccion-4": { store: "viaje-leccion-4", lesson: 4, whole: "zo Santiaga do Huelvy", train: "#1f6f5c", stripe: "#f4f1ea", legs: [
       { from: "Santiago", to: "Oviedo", part: "4-1", topic: "El material escolar", theme: "north", icon: "🍎",
         fact: "Hlavné mesto Astúrie. Tento zelený kraj je známy jablčným muštom (sidra), ktorý sa nalieva z veľkej výšky." },
       { from: "Oviedo", to: "León", part: "4-2", topic: "Hay, cuántos, muchos", theme: "plateau", icon: "⛪",
@@ -72,6 +73,8 @@
         fact: "Staré mesto s hradbami a vežami je zapísané v zozname UNESCO. Na vežiach tu hniezdia bociany." },
       { from: "Cáceres", to: "Cádiz", part: "4-6", topic: "Asignaturas y notas", theme: "sunset", icon: "⛵",
         fact: "Jedno z najstarších miest západnej Európy, založili ho Feničania. Leží na polostrove a takmer zo všetkých strán ho obklopuje more." },
+      { from: "Cádiz", to: "Huelva", part: "4-7", topic: "Formas y el cuerpo", theme: "coast", icon: "⚓",
+        fact: "Z prístavu Palos de la Frontera v tejto provincii vyplával v auguste 1492 Krištof Kolumbus na cestu, na ktorej doplával do Ameriky." },
     ] },
     "leccion-5": { store: "viaje-leccion-5", lesson: 5, whole: "z Girony do Málagy", train: "#2456a6", stripe: "#f39a1e", legs: [
       { from: "Girona", to: "Tarragona", part: "5-1", topic: "¿Dónde vives?", theme: "coast", icon: "🏛️",
